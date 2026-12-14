@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-labelledby="title">
+  <title id="title">Happex interlocking H and X</title>
+  <rect x="8" y="8" width="240" height="240" rx="55" fill="#101820"/>
+  <path d="M67 65v126m122-126v126m-122-63h122"
+        fill="none" stroke="#68E1B8" stroke-width="20" stroke-linecap="round"/>
+  <path d="M65 63l126 130M191 63 65 193" fill="none"
+        stroke="#101820" stroke-width="24" stroke-linecap="round"/>
+  <path d="M65 63l126 130M191 63 65 193" fill="none"
+        stroke="#68E1B8" stroke-width="16" stroke-linecap="round"/>
+</svg>

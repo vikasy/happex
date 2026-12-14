@@ -6,7 +6,8 @@
   <key>CFBundleExecutable</key><string>Happex</string>
   <key>CFBundleIdentifier</key><string>com.happex.desktop</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleVersion</key><string>1</string>
+  <key>CFBundleIconFile</key><string>Happex.icns</string>
+  <key>CFBundleVersion</key><string>2</string>
   <key>CFBundleShortVersionString</key><string>1.0</string>
   <key>LSMinimumSystemVersion</key><string>12.0</string>
   <key>NSAppTransportSecurity</key>

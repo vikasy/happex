@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import os
 import re
 import readline
 import sys
@@ -99,6 +100,18 @@ def send(prompt, mode, *, verbose=False, output_json=False):
 
 
 def interactive(mode):
+    if sys.stdout.isatty():
+        mark = "\n".join((
+            "⠰⣦⡀⠀⠀⠀⠀⠀⢀⣴⠆",
+            "⢸⣮⢻⣦⡀⠀⢀⣴⡟⣵⡇",
+            "⢸⣿⣤⣝⢷⣤⡾⣫⣤⣿⡇",
+            "⢸⣿⠛⣫⡾⠛⢷⣝⠛⣿⡇",
+            "⢸⢟⣼⠟⠁⠀⠈⠻⣧⡻⡇",
+            "⠰⠟⠁⠀⠀⠀⠀⠀⠈⠻⠆",
+        ))
+        if os.environ.get("TERM") != "dumb" and "NO_COLOR" not in os.environ:
+            mark = f"\033[38;2;104;225;184m{mark}\033[0m"
+        print(mark)
     print(f"Happex · {mode} mode · /help for commands")
     commands = [line.split()[0].rstrip(",") for line in HELP.splitlines()]
     commands.extend(("/status", "/models", "/routing"))
