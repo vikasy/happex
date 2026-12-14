@@ -1,0 +1,11 @@
+.env
+.env.*
+config.local.yaml
+__pycache__/
+*.py[cod]
+.venv/
+*.app/
+*.log
+*.jsonl
+.DS_Store
+*-api-key

@@ -1,0 +1,83 @@
+# Optional credentials are supplied outside the checkout.
+ollama:
+  base_url: "http://localhost:11434"
+  default_model: "qwen3.8:27b"
+  coding_model: "qwen3.8:27b"
+  # Reuse the older general model if Qwen3.8 is missing.
+  default_missing_model_fallback: "qwen2.5:32b"
+  coding_missing_model_fallback: "qwen2.5:32b"
+  fast_model: "llama3.1:8b"              # Used for quality evaluation (fast)
+  timeout: 120                            # seconds
+  max_retries: 2
+
+# --- Claude (Haiku first, Sonnet on a low quality score) ---
+claude:
+  model: "claude-haiku-5-5"
+  fallback_model: "claude-sonnet-5-5"
+  effort: "medium"
+  max_tokens: 4096
+  timeout: 60
+
+# --- OpenAI / ChatGPT (Cloud - Code Specialist) ---
+openai:
+  model: "gpt-5.4-mini"
+  coding_model: "gpt-5.4-mini"
+  effort: "medium"
+  max_tokens: 4096
+  timeout: 60
+  input_cost_per_1m: 0.75
+  cached_input_cost_per_1m: 0.075
+  output_cost_per_1m: 4.50
+
+grok:
+  model: "grok-4.3"
+  effort: "medium"
+
+gemini:
+  model: "gemini-3.1-flash-lite"
+  fallback_model: "gemini-3.8-flash"
+  effort: "medium"
+
+# --- Routing Strategy ---
+routing:
+  # Quality threshold to graduate from Ollama to cloud (0.0 - 1.0)
+  quality_threshold: 0.80
+
+  # How to evaluate quality: "self_eval" | "confidence" | "keyword"
+  #   self_eval:   Ask the fast local model to rate the response (most accurate)
+  #   confidence:  Heuristic based on response length, structure, completeness
+  #   keyword:     Pattern matching for error indicators / uncertainty markers
+  quality_method: "self_eval"
+  # Grade with Haiku in Auto; grade Haiku's own drafts and Local Only with Ollama.
+  cloud_judge: "claude-haiku-5-5"
+
+  #   preferred: Reuse the first available provider in the configured order.
+  #   round_robin: Rotate the starting provider on each request.
+  #   best_of:     Send to both, pick the better result
+  #   specialize:  Claude for reasoning/writing, ChatGPT for code (auto-detected)
+  cloud_strategy: "preferred"
+  preferred_providers: ["claude", "gemini", "grok", "openai"]
+
+  # Max refinement rounds with cloud models (each round = 1 API call)
+  max_cloud_rounds: 3
+
+  # Task type detection: auto-classify tasks as "code", "writing", or "general"
+  auto_detect_task_type: true
+
+# --- Cost Controls ---
+cost:
+  # Stop new cloud calls when estimated daily spend reaches this amount.
+  # Set to 0 for unlimited. The final call can cross the threshold.
+  daily_budget: 5.00
+
+  # Warn when approaching budget (percentage)
+  warn_at_percent: 80
+
+  # Log file for cost tracking
+  cost_log: "~/.hybrid-ai/cost_log.jsonl"
+
+# --- Logging ---
+logging:
+  level: "INFO"                           # DEBUG | INFO | WARNING | ERROR
+  log_file: "~/.hybrid-ai/router.log"
+  log_responses: false                    # Save full responses (can get large)
