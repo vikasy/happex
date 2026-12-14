@@ -1,0 +1,243 @@
+#!/usr/bin/env python3
+"""
+hap — Happex CLI
+==================
+Command-line interface for Happex (Ollama → Claude → ChatGPT).
+
+Usage:
+    hap "Write a Python function to merge two sorted arrays"
+    hap --code "Implement a binary search tree"
+    hap --write "Draft an email about project delays"
+    hap --cost                    # Show today's cost report
+    hap --config                  # Open config file
+    hap --strategy round_robin    # Override cloud strategy
+    hap --threshold 0.9           # Override quality threshold
+    hap --local-only "Quick question"  # Force Ollama only, no cloud
+
+Examples:
+    hap "Explain how TCP handshake works"
+    hap --code "Write a REST API with FastAPI for a todo app"
+    hap --write "Write a blog post about AI in healthcare"
+    hap --threshold 0.95 "Write production-ready auth middleware"
+    hap --local-only "What is a binary tree?"
+"""
+
+import sys
+import os
+import argparse
+import textwrap
+
+# Add the script's directory to path so we can import router
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+
+
+def colorize(text, color):
+    colors = {
+        "red": "\033[0;31m",
+        "green": "\033[0;32m",
+        "yellow": "\033[1;33m",
+        "blue": "\033[0;34m",
+        "cyan": "\033[0;36m",
+        "dim": "\033[2m",
+        "bold": "\033[1m",
+        "reset": "\033[0m",
+    }
+    return f"{colors.get(color, '')}{text}{colors['reset']}"
+
+
+def print_step_summary(step, index):
+    provider = step.provider.value.upper()
+    color = {"OLLAMA": "green", "CLAUDE": "cyan", "OPENAI": "blue"}.get(provider, "dim")
+    quality_bar = "█" * int(step.quality_score * 20) + "░" * (20 - int(step.quality_score * 20))
+
+    print(colorize(f"  Step {index + 1}: {provider}", color), end="")
+    print(colorize(f" ({step.model})", "dim"))
+    print(f"    Quality: [{quality_bar}] {step.quality_score:.0%}")
+    print(f"    Latency: {step.latency_ms}ms | Cost: ${step.cost_usd:.4f}")
+
+
+def interactive_mode(router):
+    """Run an interactive chat session."""
+    print(colorize("\n━━━ Happex Interactive Mode ━━━", "cyan"))
+    print(colorize("  Ollama (local) → Claude → ChatGPT auto-routing", "dim"))
+    print(colorize("  Type 'quit' to exit, 'cost' for spending report\n", "dim"))
+
+    while True:
+        try:
+            prompt = input(colorize("you → ", "green"))
+        except (EOFError, KeyboardInterrupt):
+            print("\nGoodbye!")
+            break
+
+        prompt = prompt.strip()
+        if not prompt:
+            continue
+        if prompt.lower() in ("quit", "exit", "q"):
+            print("Goodbye!")
+            break
+        if prompt.lower() == "cost":
+            print(router.cost_report())
+            continue
+
+        try:
+            result = router.run(prompt)
+
+            # Show routing info
+            providers = [s.provider.value for s in result.steps]
+            route_str = " → ".join(providers)
+            print(colorize(f"\n  [{route_str}]", "dim"), end="")
+            print(colorize(f" quality={result.final_quality:.0%}", "dim"), end="")
+            print(colorize(f" cost=${result.total_cost_usd:.4f}", "dim"), end="")
+            print(colorize(f" {result.total_latency_ms}ms\n", "dim"))
+
+            # Show response
+            print(result.final_response)
+            print()
+
+        except Exception as e:
+            print(colorize(f"\nError: {e}\n", "red"))
+
+
+def main():
+    from router import HybridRouter
+
+    parser = argparse.ArgumentParser(
+        description="Happex — Ollama + Claude + ChatGPT",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog=textwrap.dedent("""
+        Examples:
+          hap "Explain recursion"
+          hap --code "Write a merge sort in Python"
+          hap --write "Draft a project proposal"
+          hap --local-only "Quick: what is REST?"
+          hap --threshold 0.95 --strategy best_of "Critical production code"
+          hap --cost
+          hap -i                        # Interactive chat mode
+        """),
+    )
+
+    parser.add_argument("prompt", nargs="?", help="The task/prompt to process")
+    parser.add_argument("--code", metavar="PROMPT",
+                        help="Force code mode with this prompt")
+    parser.add_argument("--write", metavar="PROMPT",
+                        help="Force writing mode with this prompt")
+    parser.add_argument("-i", "--interactive", action="store_true",
+                        help="Start interactive chat mode")
+    parser.add_argument("--local-only", metavar="PROMPT",
+                        help="Use Ollama only, no cloud escalation")
+    parser.add_argument("--cost", action="store_true",
+                        help="Show today's cost report")
+    parser.add_argument("--verbose", "-v", action="store_true",
+                        help="Show detailed routing steps")
+    parser.add_argument("--threshold", type=float,
+                        help="Override quality threshold (0.0 - 1.0)")
+    parser.add_argument("--strategy",
+                        choices=["round_robin", "best_of", "specialize"],
+                        help="Override cloud routing strategy")
+    parser.add_argument("--config", type=str, help="Path to config.yaml")
+    parser.add_argument("--show-config", action="store_true",
+                        help="Print config file location and contents")
+
+    args = parser.parse_args()
+
+    # Initialize router
+    router = HybridRouter(config_path=args.config)
+
+    # Apply overrides
+    if args.threshold is not None:
+        router.config.setdefault("routing", {})["quality_threshold"] = args.threshold
+    if args.strategy:
+        router.config.setdefault("routing", {})["cloud_strategy"] = args.strategy
+
+    # Handle commands
+    if args.cost:
+        print(router.cost_report())
+        return
+
+    if args.show_config:
+        config_path = router.config.get("_path", "config.yaml")
+        print(f"Config: {config_path}")
+        return
+
+    if args.interactive:
+        interactive_mode(router)
+        return
+
+    # Determine prompt and mode
+    prompt = None
+    system = ""
+
+    if args.code:
+        prompt = args.code
+        system = (
+            "You are an expert software engineer. Write clean, production-ready "
+            "code with proper error handling, types, and documentation."
+        )
+    elif args.write:
+        prompt = args.write
+        system = (
+            "You are an expert writer. Produce clear, polished, "
+            "well-structured content."
+        )
+    elif args.local_only:
+        prompt = args.local_only
+        # Force threshold to 0 so it never escalates
+        router.config.setdefault("routing", {})["quality_threshold"] = 0.0
+    elif args.prompt:
+        prompt = args.prompt
+    else:
+        # No prompt provided — enter interactive mode
+        interactive_mode(router)
+        return
+
+    # Run the router
+    try:
+        result = router.run(prompt, system=system)
+    except ConnectionError as e:
+        print(colorize(f"Error: {e}", "red"))
+        print(colorize("Make sure Ollama is running: ollama serve", "yellow"))
+        sys.exit(1)
+    except RuntimeError as e:
+        print(colorize(f"Budget Error: {e}", "red"))
+        sys.exit(1)
+    except Exception as e:
+        print(colorize(f"Error: {e}", "red"))
+        sys.exit(1)
+
+    # Output
+    if args.verbose:
+        print(colorize("\n━━━ Routing Details ━━━", "cyan"))
+        print(f"  Task type: {result.task_type.value}")
+        print(f"  Graduated to cloud: {'Yes' if result.graduated_to_cloud else 'No'}")
+        print()
+        for i, step in enumerate(result.steps):
+            print_step_summary(step, i)
+        print()
+        print(colorize("━━━ Response ━━━", "cyan"))
+
+    print(result.final_response)
+
+    # Show cost footer (unless local-only)
+    if result.total_cost_usd > 0:
+        print(colorize(
+            f"\n  [Cost: ${result.total_cost_usd:.4f} | "
+            f"Quality: {result.final_quality:.0%} | "
+            f"{result.total_latency_ms}ms]",
+            "dim",
+        ))
+    elif args.verbose:
+        print(colorize(
+            f"\n  [Local only — FREE | "
+            f"Quality: {result.final_quality:.0%} | "
+            f"{result.total_latency_ms}ms]",
+            "dim",
+        ))
+
+
+if __name__ == "__main__":
+    if any(arg.split("=", 1)[0] in {"--config", "--strategy", "--threshold"} for arg in sys.argv[1:]):
+        # Explicit router overrides retain the standalone CLI behavior.
+        main()
+    else:
+        from happex_cli import main as client_main
+        sys.exit(client_main())
