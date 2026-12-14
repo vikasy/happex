@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Happex — Happex Chat</title>
+<link rel="icon" type="image/svg+xml" href="/assets/happex-logo.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <!-- Markdown + Code Highlighting -->
@@ -135,12 +136,7 @@ body {
 .logo-icon {
   width: 32px;
   height: 32px;
-  background: linear-gradient(135deg, var(--ollama-color), var(--accent), var(--openai-color));
-  border-radius: 8px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 16px;
+  flex-shrink: 0;
 }
 
 .new-chat-btn {
@@ -950,7 +946,7 @@ body {
 <aside class="sidebar" id="sidebar">
   <div class="sidebar-header">
     <div class="logo">
-      <div class="logo-icon">⚡</div>
+      <img class="logo-icon" src="/assets/happex-logo.svg" alt="" width="32" height="32">
       <span>Happex</span>
     </div>
   </div>

@@ -130,6 +130,8 @@ class ChatHandler(SimpleHTTPRequestHandler):
 
         if parsed.path == "/" or parsed.path == "/index.html":
             self._serve_file("ui.html", "text/html")
+        elif parsed.path == "/assets/happex-logo.svg":
+            self._serve_file("assets/happex-logo.svg", "image/svg+xml")
         elif parsed.path == "/api/cost":
             self._handle_cost()
         elif parsed.path == "/api/usage":
